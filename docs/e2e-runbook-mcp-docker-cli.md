@@ -9,7 +9,7 @@
 | 項目 | 確認コマンド |
 |------|------------|
 | `mcp-docker` バイナリ（ビルド済み） | Linux/macOS: `./bin/mcp-docker --version`<br>Windows: `.\bin\mcp-docker.exe --version` |
-| Docker Compose スタック起動済み | `make status` |
+| Docker Compose スタック起動済み | `docker compose ps` |
 | 確認したい CLI のインストール | 各セクション参照 |
 
 > **登録されるサーバーについて**: 現行の標準 Compose には `review-raven` と `thread-owl` の 2 route のみが定義されている（`github-mcp` は #436、`playwright-mcp` は #456 で撤去済み）。以降の記述にある `github` / `playwright` は撤去前の履歴例であり、現行構成では `review-raven`・`thread-owl` と読み替える。`--server` を指定しない場合の agent ごとの登録先は、`config/mcp-profiles.yml` の宣言に従う。
@@ -19,25 +19,13 @@
 ## ステップ 0: バイナリビルド
 
 ```bash
-# リポジトリルートで実行
-make build-go
-```
-
-Makefile 経由では OS に応じて成果物名が変わる。
-
-- Linux/macOS: `./bin/mcp-docker`
-- Windows (`OS=Windows_NT`): `.\bin\mcp-docker.exe`
-
-Makefile を使わず直接ビルドする場合：
-
-```bash
 # Linux/macOS/Git Bash
-go build -trimpath -ldflags="-X main.version=2.9.1" -o ./bin/mcp-docker ./cmd/mcp-docker
+go build -trimpath -o ./bin/mcp-docker ./cmd/mcp-docker
 ```
 
 ```powershell
 # Windows PowerShell/cmd.exe
-go build -trimpath -ldflags="-X main.version=2.9.1" -o .\bin\mcp-docker.exe .\cmd\mcp-docker
+go build -trimpath -o .\bin\mcp-docker.exe .\cmd\mcp-docker
 ```
 
 Linux/macOS または Git Bash で確認する場合：
@@ -56,24 +44,38 @@ Windows のネイティブシェルで確認する場合：
 
 以降の `./bin/mcp-docker` は Linux/macOS または Git Bash 向けの表記。Windows の PowerShell/cmd.exe では `.\bin\mcp-docker.exe` に読み替える。
 
-Makefile 経由の登録ターゲットを確認する場合：
+dry-run で登録対象を確認する場合：
 
 ```powershell
-make register-all REGISTER_FLAGS=--dry-run
-make register-claude REGISTER_FLAGS=--dry-run
+.\bin\mcp-docker.exe register --agent all --dry-run
+.\bin\mcp-docker.exe register --agent claude --dry-run
 ```
 
 **期待出力（バージョン）:**
-```
-mcp-docker 2.9.1
-```
+
+チェックアウト状態（Git タグ・ビルド時埋め込み情報）により出力が変わります（空文字やエラーにならず `mcp-docker <バージョン>` が表示されることを確認）：
+
+- タグ情報を持たない状態やビルド情報がない環境でローカルビルドした場合: `mcp-docker dev`
+- Git タグを含む通常の clone で `go build` / `go install` した場合: Go モジュールビルド情報由来の疑似バージョン（例: `mcp-docker 2.46.1-0.20261202061702-7b1ae825e14c`）
+- `-ldflags="-X main.version=<VERSION>"` を指定してビルドした場合や GitHub Release バイナリの場合: 指定したバージョン（例: `mcp-docker 2.46.0`）
 
 **期待出力（ヘルプ）:**
 ```
-mcp-docker は MCP Docker の補助ワークフローを管理します。
+mcp-docker は MCP Docker のスタック運用と補助ワークフローを管理します。
 
 使い方:
-  mcp-docker register [--agent <csv>|all] [--server <csv>|all] [--compose path] [--external path] [--interactive] [--yes] [--dry-run]
+  mcp-docker check-config  [--main] [--compose-file path] [--env-file path]
+  mcp-docker start         [--main] [--compose-file path] [--env-file path]
+  mcp-docker stop                   [--compose-file path] [--env-file path]
+  mcp-docker restart       [--main] [--compose-file path] [--env-file path]
+  mcp-docker pull          [--main] [--compose-file path] [--env-file path]
+  mcp-docker rotate-secret [--main] [--compose-file path] [--env-file path]
+  mcp-docker setup-tls
+  mcp-docker register [--agent <csv>|all] [--server <csv>|all] [--compose path] [--env-file path] [--external path] [--profile path] [--interactive] [--yes] [--dry-run] [--prune]
+  mcp-docker skill <list|status|install|uninstall> [--agent <csv>|all] [--skill <csv>|all] [--dry-run] [--yes] [--force]
+  mcp-docker instruction <configure|status|link|repair> [options]
+  mcp-docker reviewgate validate --record <path> --repo <owner/repository> --pr <number> --head-sha <sha>
+  mcp-docker conformance (--all [--env-file path] | --url <MCP endpoint>) [--token-env <環境変数名>] [--resource-uri <URI>] [--wait-for-update] [--require-no-buffering]
   mcp-docker version
   mcp-docker --version
   mcp-docker -v

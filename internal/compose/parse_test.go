@@ -370,6 +370,46 @@ func TestGatewayOriginsFromFile(t *testing.T) {
 			t.Fatal("expected error for missing compose file")
 		}
 	})
+
+	t.Run("LoadWithLookup と GatewayOriginsWithLookup が指定 lookup を使用する", func(t *testing.T) {
+		path := filepath.Join(t.TempDir(), "docker-compose.yml")
+		yaml := "services:\n  mcp-gateway:\n    environment:\n      - ROUTE_REVIEW_RAVEN=/mcp/review-raven|http://review-raven:8083/mcp\n"
+		if err := os.WriteFile(path, []byte(yaml), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		lookup := func(key string) (string, bool) {
+			if key == "MCP_GATEWAY_PUBLIC_URL" {
+				return "https://localhost:8443", true
+			}
+			return "", false
+		}
+		servers, err := LoadWithLookup(path, lookup)
+		if err != nil {
+			t.Fatalf("LoadWithLookup: %v", err)
+		}
+		if len(servers) != 1 || servers[0].URL != "https://localhost:8443/mcp/review-raven" {
+			t.Fatalf("servers = %+v", servers)
+		}
+		origins, err := GatewayOriginsWithLookup(path, lookup)
+		if err != nil {
+			t.Fatalf("GatewayOriginsWithLookup: %v", err)
+		}
+		want := []string{"https://localhost:8443/", "http://127.0.0.1:8080/"}
+		if len(origins) != len(want) || origins[0] != want[0] || origins[1] != want[1] {
+			t.Fatalf("origins = %v, want %v", origins, want)
+		}
+
+		// nil lookup は os.LookupEnv へフォールバックし、不在ファイルはエラーを返す
+		if _, err := LoadWithLookup(path, nil); err != nil {
+			t.Fatalf("LoadWithLookup(nil): %v", err)
+		}
+		if _, err := GatewayOriginsWithLookup(path, nil); err != nil {
+			t.Fatalf("GatewayOriginsWithLookup(nil): %v", err)
+		}
+		if _, err := LoadWithLookup(filepath.Join(t.TempDir(), "missing.yml"), lookup); err == nil {
+			t.Fatal("expected error for missing compose file in LoadWithLookup")
+		}
+	})
 }
 
 func TestParseHandlesUnsupportedVariables(t *testing.T) {

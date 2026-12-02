@@ -232,6 +232,89 @@ func TestGatewayEndpointURL(t *testing.T) {
 	}
 }
 
+func TestValidateExplicitEnvFile(t *testing.T) {
+	dir := t.TempDir()
+	validFile := filepath.Join(dir, "review.env")
+	if err := os.WriteFile(validFile, []byte("MCP_GATEWAY_PORT=8080\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(dir)
+
+	cases := []struct {
+		name    string
+		path    string
+		wantErr string
+	}{
+		{name: "存在するファイルは成功", path: validFile},
+		{name: "存在する相対ファイルは成功", path: "review.env"},
+		{name: "空文字はエラー", path: "   ", wantErr: "空でないファイルパス"},
+		{name: "空白付きパスはトリムせず不在エラー", path: " review.env", wantErr: "--env-file の読み込みに失敗"},
+		{name: "存在しないパスはエラー", path: filepath.Join(dir, "missing.env"), wantErr: "--env-file の読み込みに失敗"},
+		{name: "ディレクトリ指定はエラー", path: dir, wantErr: "ディレクトリは指定できません"},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			err := ValidateExplicitEnvFile(tc.path)
+			if tc.wantErr == "" {
+				if err != nil {
+					t.Fatalf("unexpected error: %v", err)
+				}
+				return
+			}
+			if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
+				t.Fatalf("err = %v, want substring %q", err, tc.wantErr)
+			}
+		})
+	}
+}
+
+func TestResolveEnvExplicitRejectsMissingFile(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "review.env"), []byte("MCP_GATEWAY_PORT=9090\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(dir)
+
+	if _, err := ResolveEnvExplicit(nil, " review.env", true, ""); err == nil || !strings.Contains(err.Error(), "--env-file") {
+		t.Fatalf("expected --env-file error for leading space path, got %v", err)
+	}
+	if _, err := loadDotEnvFile(filepath.Join(dir, "missing.env"), true); err == nil || !strings.Contains(err.Error(), "--env-file") {
+		t.Fatalf("expected strict loadDotEnvFile error for missing path, got %v", err)
+	}
+	resolved, err := ResolveEnvExplicit(nil, "review.env", true, "")
+	if err != nil {
+		t.Fatalf("ResolveEnvExplicit(review.env): %v", err)
+	}
+	if got := resolved.Get("MCP_GATEWAY_PORT"); got != "9090" {
+		t.Fatalf("MCP_GATEWAY_PORT = %q, want 9090", got)
+	}
+}
+
+func TestResolvedEnvLookup(t *testing.T) {
+	dir := t.TempDir()
+	envPath := filepath.Join(dir, ".env")
+	if err := os.WriteFile(envPath, []byte("MCP_GATEWAY_PUBLIC_URL=https://localhost:8080\nREVIEW_RAVEN_PROXY_SECRET=from-dotenv-must-be-ignored\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	resolved, err := ResolveEnv([]string{"MCP_GATEWAY_PORT=9443"}, envPath, "")
+	if err != nil {
+		t.Fatalf("ResolveEnv: %v", err)
+	}
+	if v, ok := resolved.Lookup("MCP_GATEWAY_PUBLIC_URL"); !ok || v != "https://localhost:8080" {
+		t.Fatalf("Lookup(MCP_GATEWAY_PUBLIC_URL) = (%q, %v), want (https://localhost:8080, true)", v, ok)
+	}
+	if v, ok := resolved.Lookup("MCP_GATEWAY_PORT"); !ok || v != "9443" {
+		t.Fatalf("Lookup(MCP_GATEWAY_PORT) = (%q, %v), want (9443, true)", v, ok)
+	}
+	if v, _ := resolved.Lookup("REVIEW_RAVEN_PROXY_SECRET"); v != "" {
+		t.Fatalf("Lookup(REVIEW_RAVEN_PROXY_SECRET) = %q, want empty", v)
+	}
+	if _, ok := resolved.Lookup("NON_EXISTENT_VAR"); ok {
+		t.Fatal("expected NON_EXISTENT_VAR not found")
+	}
+}
+
 func findEnvValuesFold(environ []string, target string) []string {
 	var out []string
 	for _, entry := range environ {
