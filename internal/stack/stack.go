@@ -1,6 +1,7 @@
 package stack
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -44,7 +45,15 @@ func (ExecRunner) Output(ctx context.Context, spec CommandSpec) ([]byte, error) 
 	cmd := exec.CommandContext(ctx, spec.Name, spec.Args...)
 	cmd.Dir = spec.Dir
 	cmd.Env = spec.Env
-	return cmd.CombinedOutput()
+	var stdout bytes.Buffer
+	cmd.Stdout = &stdout
+	if spec.Stderr != nil {
+		cmd.Stderr = spec.Stderr
+	} else {
+		cmd.Stderr = io.Discard
+	}
+	err := cmd.Run()
+	return stdout.Bytes(), err
 }
 
 // Manager は MCP Docker スタックのライフサイクル操作を管理する。
@@ -55,6 +64,7 @@ type Manager struct {
 	DockerBin   string
 	Environ     []string
 	Runner      Runner
+	LookPath    func(string) (string, error)
 	Stdout      io.Writer
 	Stderr      io.Writer
 	Stdin       io.Reader
@@ -233,8 +243,8 @@ func (m *Manager) stopWithEnv(ctx context.Context, env *ResolvedEnv) error {
 	return nil
 }
 
-// Restart は設定検証成功後に全サービスを停止・再起動する。
-// 不正な設定で稼働中コンテナを停止しないよう、必ず検証を先行させる。
+// Restart は設定検証（および --main 時のローカルイメージ存在確認）の成功後に全サービスを停止・再起動する。
+// 不正な設定やローカルイメージ不足で稼働中コンテナを停止しないよう、必ず検証を先行させる。
 func (m *Manager) Restart(ctx context.Context, opts StartOptions) error {
 	env, err := m.resolveEnv()
 	if err != nil {
@@ -242,6 +252,15 @@ func (m *Manager) Restart(ctx context.Context, opts StartOptions) error {
 	}
 	if err := m.checkConfigWithEnv(ctx, env, opts.Main); err != nil {
 		return err
+	}
+	if opts.Main {
+		cfg, err := m.loadComposeConfigSummary(ctx, env, true)
+		if err != nil {
+			return err
+		}
+		if err := m.verifyEffectiveMainImagesPresent(ctx, env, cfg); err != nil {
+			return err
+		}
 	}
 	if err := m.stopWithEnv(ctx, env); err != nil {
 		return err
