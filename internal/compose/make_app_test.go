@@ -50,7 +50,7 @@ func TestMakeDedicatedAppLifecycle(t *testing.T) {
 				t.Fatalf("シェルの暫定Compose設定を使用しました: %s", calls)
 			}
 			if strings.HasPrefix(target, "restart") {
-				down := strings.Index(calls, "compose --profile * down")
+				down := strings.Index(calls, "compose --profile * down --remove-orphans")
 				up := strings.Index(calls, "compose up -d")
 				if down < 0 || up <= down {
 					t.Fatalf("停止・起動の順序が不正です: %s", calls)
@@ -140,8 +140,8 @@ func runMakeAppFixture(t *testing.T, target string, changed map[string]string) (
 		"OAUTH_CLIENT_ID": "fixture-client", "OAUTH_CLIENT_SECRET": "fixture-secret",
 		"REVIEW_RAVEN_GITHUB_APP_ID": "5184108", "REVIEW_RAVEN_GITHUB_APP_INSTALLATION_ID": "169443079",
 		"REVIEW_RAVEN_GITHUB_APP_OWNER": "scottlz0310", "REVIEW_RAVEN_GITHUB_APP_PRIVATE_KEY_B64": "fixture-private-key",
-		"REVIEW_RAVEN_PROXY_SECRET": "proxy-secret-" + strings.Repeat("x", 32), "PLAYWRIGHT_MCP_ENABLED": "",
-		"COMPOSE_FILE": "obsolete.yml", "MAKE_DOCKER_LOG": filepath.ToSlash(logPath), "DOCKER_CONFIG_FAIL": "0",
+		"REVIEW_RAVEN_PROXY_SECRET": "proxy-secret-" + strings.Repeat("x", 32),
+		"COMPOSE_FILE":              "obsolete.yml", "MAKE_DOCKER_LOG": filepath.ToSlash(logPath), "DOCKER_CONFIG_FAIL": "0",
 		"MAKE_DOCKER_HELPER": "1",
 	}
 	for key, value := range changed {
