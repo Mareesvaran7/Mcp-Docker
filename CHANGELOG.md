@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.0.0] - 2026-12-02
+
 ### Added
 
 - `mcp-docker` CLI に補助運用サブコマンド（`rotate-secret` / `setup-tls`）および `conformance --all`（既定の `thread-owl` / `review-raven` 2 route 一括検証）を追加した（#454）。
@@ -14,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- メジャーバージョン `v3.0.0` に合わせて Go モジュールパス・内部 import・`README.md` の `go install` 案内を `github.com/scottlz0310/mcp-docker/v3` へ更新した（`go install github.com/scottlz0310/mcp-docker/v3/cmd/mcp-docker@latest`）。
 - `mcp-docker register` が `Makefile` なし単体実行時にも実環境変数優先で `.env`（既定は `--compose` と同階層の `.env`、`--env-file` 指定可）から `MCP_GATEWAY_PUBLIC_URL` / `MCP_GATEWAY_BASE_URL` / `MCP_GATEWAY_PORT` をフォールバック解決するよう改善した（#454）。
 - `lefthook.yml` の pre-push フックおよび各種ドキュメント・案内メッセージを `mcp-docker` CLI と標準ツールコマンド（`docker compose`, `go test`, `golangci-lint`, `bash scripts/lint-shell.sh`, `bats`）へ移行した（#454）。
 
@@ -1150,7 +1153,8 @@ v1.x からの移行:
 ### Fixed
 - Initial bug fixes
 
-[Unreleased]: https://github.com/scottlz0310/Mcp-Docker/compare/v2.46.0...HEAD
+[Unreleased]: https://github.com/scottlz0310/Mcp-Docker/compare/v3.0.0...HEAD
+[3.0.0]: https://github.com/scottlz0310/Mcp-Docker/compare/v2.46.0...v3.0.0
 [2.46.0]: https://github.com/scottlz0310/Mcp-Docker/compare/v2.45.0...v2.46.0
 [2.45.0]: https://github.com/scottlz0310/Mcp-Docker/compare/v2.44.0...v2.45.0
 [2.44.0]: https://github.com/scottlz0310/Mcp-Docker/compare/v2.43.1...v2.44.0
